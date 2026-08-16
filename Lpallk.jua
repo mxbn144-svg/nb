@@ -1,0 +1,82 @@
+using UnityEngine;
+
+public class OrbitingCube_Update : MonoBehaviour
+{
+    public Transform target;
+    public float orbitRadius = 5f;
+    public float orbitSpeed = 1f; // радиан в секунду
+    public bool isActive = true;
+
+    private float currentAngle = 0f;
+    private bool isDragging = false;
+    private Vector3 dragOffset;
+
+    void Start()
+    {
+        if (target == null)
+        {
+            GameObject player = GameObject.FindGameObjectWithTag("Player");
+            if (player != null) target = player.transform;
+        }
+        if (target != null)
+            transform.position = CalculateOrbitPosition(0f);
+    }
+
+    void Update()
+    {
+        if (isDragging || !isActive || target == null)
+            return;
+
+        currentAngle += orbitSpeed * Time.deltaTime; // ← используем дельту
+        transform.position = CalculateOrbitPosition(currentAngle);
+    }
+
+    Vector3 CalculateOrbitPosition(float angle)
+    {
+        Vector3 offset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * orbitRadius;
+        return target.position + offset;
+    }
+
+    public void ToggleActive()
+    {
+        isActive = !isActive;
+    }
+
+    void OnMouseDown()
+    {
+        isDragging = true;
+        Plane plane = new Plane(Vector3.up, transform.position);
+        Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+        float distance;
+        if (plane.Raycast(ray, out distance))
+        {
+            Vector3 hitPoint = ray.GetPoint(distance);
+            dragOffset = transform.position - hitPoint;
+        }
+        else isDragging = false;
+    }
+
+    void OnMouseDrag()
+    {
+        if (!isDragging) return;
+        Plane plane = new Plane(Vector3.up, transform.position);
+        Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+        float distance;
+        if (plane.Raycast(ray, out distance))
+        {
+            Vector3 targetPos = ray.GetPoint(distance) + dragOffset;
+            targetPos.y = transform.position.y;
+            transform.position = targetPos;
+        }
+    }
+
+    void OnMouseUp()
+    {
+        isDragging = false;
+        if (target != null)
+        {
+            Vector3 dir = transform.position - target.position;
+            currentAngle = Mathf.Atan2(dir.z, dir.x);
+        }
+    }
+}
